@@ -1509,33 +1509,84 @@ function webform_update_1609() {
 }
 
 /**
- * Convert number component to use HTML number element.
+ * Previously converted number components to the HTML number element.
+ *
+ * The original version of this update could overwrite the settings of
+ * components on other webforms that shared the same component ID. It has been
+ * replaced by webform_update_1611(), which performs the conversion safely and
+ * reports components that may have been damaged.
+ *
+ * @see https://github.com/backdrop-contrib/webform/issues/268
  */
 function webform_update_1610() {
-  // Get a list of all number components.
+  // Intentionally empty. See webform_update_1611().
+}
+
+/**
+ * Convert number components using the textfield type to the HTML number type.
+ *
+ * Also check for components that were overwritten by the original version of
+ * webform_update_1610() in 1.x-4.26.7.
+ */
+function webform_update_1611() {
   $query = db_select('webform_component', 'wc')
-    ->fields('wc', array('cid', 'extra'))
-    ->condition('type', 'number');
+    ->fields('wc', array('nid', 'cid', 'name', 'type', 'extra'))
+    ->orderBy('nid')
+    ->orderBy('cid');
 
   $updated_count = 0;
+  $damaged = array();
   foreach ($query->execute() as $component) {
     $extra = unserialize($component->extra);
-    if ($extra['type'] == 'textfield') {
-      $extra['type'] = 'number';
-      $success = (bool) db_update('webform_component')
-        ->fields(array('extra' => serialize($extra)))
-        ->condition('cid', $component->cid)
-        ->execute();
-      if ($success) {
+    if (!is_array($extra)) {
+      continue;
+    }
+
+    if ($component->type == 'number') {
+      // Components without a saved type already use the default of 'number'.
+      if (isset($extra['type']) && $extra['type'] == 'textfield') {
+        $extra['type'] = 'number';
+        db_update('webform_component')
+          ->fields(array('extra' => serialize($extra)))
+          ->condition('nid', $component->nid)
+          ->condition('cid', $component->cid)
+          ->execute();
         $updated_count++;
       }
     }
+    // Only number components store a 'type' and 'excludezero' setting. Any
+    // other component having these was likely overwritten by the original
+    // webform_update_1610(), which updated components by cid alone.
+    elseif (isset($extra['type']) && $extra['type'] == 'number' && array_key_exists('excludezero', $extra)) {
+      $damaged[$component->nid][] = t('@name (@type, component ID @cid)', array(
+        '@name' => $component->name,
+        '@type' => $component->type,
+        '@cid' => $component->cid,
+      ));
+    }
   }
 
-  return format_plural(
+  $message = format_plural(
     $updated_count,
     'Converted @count number component from textfield to HTML number element.',
     'Converted @count number components from textfield to HTML number element.',
-    array('@count' => $updated_count),
+    array('@count' => $updated_count)
   );
+
+  if ($damaged) {
+    $items = array();
+    foreach ($damaged as $nid => $components) {
+      $items[] = t('Node @nid: !components', array(
+        '@nid' => $nid,
+        '!components' => implode(', ', $components),
+      ));
+    }
+    $warning = t('A bug in the previous version of a Webform update (<code>webform_update_1610</code>) overwrote the settings of components on other webforms. The components below have number settings saved on a non-number component and were likely affected. Their settings (such as select options) cannot be restored automatically; please review these webforms and restore the components from a database backup taken before updating to 1.x-4.26.7 if possible, then re-run this update. Number components on other webforms may also have received settings from another number component. See <a href="!href">!href</a> for more information.', array(
+      '!href' => 'https://github.com/backdrop-contrib/webform/issues/268',
+    ));
+    watchdog('webform', '!warning<br />!list', array('!warning' => $warning, '!list' => implode('<br />', $items)), WATCHDOG_WARNING);
+    $message .= ' ' . $warning . theme('item_list', array('items' => $items));
+  }
+
+  return $message;
 }
