@@ -88,9 +88,7 @@ class webform_exporter_excel_xlsx extends webform_exporter {
         $output .= '</t></is></c>';
       }
 
-      // Unbelievably, in PHP you can increment on letters. "Z"++ becomes "AA"
-      // and "AA"++ becomes "AB", identical to Excel column names.
-      $col++;
+      $this->increment_column($col);
     }
     $output .= '</row>';
     $row++;
@@ -122,7 +120,7 @@ class webform_exporter_excel_xlsx extends webform_exporter {
     // Convert column count to letter representation.
     $col = 'A';
     for ($n = 1; $n < $col_count; $n++) {
-      $col++;
+      $this->increment_column($col);
     }
 
     $bof = '';
@@ -271,4 +269,17 @@ EOL;
     return $parts;
   }
 
+  /**
+   * Helper method to increment the alphanumeric column.
+   * @param string $column
+   * @return string
+   */
+  private function increment_column($column) {
+    // if (function_exists('str_increment')) {
+    //   return str_increment($column);
+    // }
+
+    $column++;
+    return $column;
+  }
 }
