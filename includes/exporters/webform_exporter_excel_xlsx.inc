@@ -88,7 +88,7 @@ class webform_exporter_excel_xlsx extends webform_exporter {
         $output .= '</t></is></c>';
       }
 
-      $this->increment_column($col);
+      $col = $this->increment_column($col);
     }
     $output .= '</row>';
     $row++;
@@ -120,7 +120,7 @@ class webform_exporter_excel_xlsx extends webform_exporter {
     // Convert column count to letter representation.
     $col = 'A';
     for ($n = 1; $n < $col_count; $n++) {
-      $this->increment_column($col);
+      $col = $this->increment_column($col);
     }
 
     $bof = '';
