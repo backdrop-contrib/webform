@@ -962,8 +962,9 @@ function webform_get_submissions_load($pager_query) {
  */
 function webform_get_submission_count($nid, $uid = NULL, $is_draft = 0) {
   $counts = &backdrop_static(__FUNCTION__);
+  $cache_uid = $uid === NULL ? 'all' : $uid;
 
-  if (!isset($counts[$nid][$uid])) {
+  if (!isset($counts[$nid][$cache_uid])) {
     $query = db_select('webform_submissions', 'ws')
       ->addTag('webform_get_submission_count')
       ->condition('ws.nid', $nid);
@@ -985,9 +986,9 @@ function webform_get_submission_count($nid, $uid = NULL, $is_draft = 0) {
       $query->condition('ws.is_draft', $is_draft);
     }
 
-    $counts[$nid][$uid] = $query->countQuery()->execute()->fetchField();
+    $counts[$nid][$cache_uid] = $query->countQuery()->execute()->fetchField();
   }
-  return $counts[$nid][$uid];
+  return $counts[$nid][$cache_uid];
 }
 
 /**
