@@ -274,6 +274,7 @@ EOL;
    * @param string $column
    */
   private function increment_column(&$column) {
+    // str_increment() was added to PHP 8.3.
     if (function_exists('str_increment')) {
       $column = str_increment($column);
     }
